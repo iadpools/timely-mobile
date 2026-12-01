@@ -1,4 +1,4 @@
-// TMM-VERSION 4.6
+// TMM-VERSION 4.7
 (function () {
   if (window.__tmm) { window.__tmm.toggle(); return; }
   if (document.getElementById('tmm-css')) return;
@@ -568,6 +568,19 @@
       else if (h === 2) i--;
       else j--;
     }
+    // Blocks the in-order pass could not place: best unused entry by color + length, then color alone.
+    var usedC = bs.map(function (b) { return b.card; }).filter(Boolean);
+    function pickLeft(b, needDur) {
+      for (var k = 0; k < cs.length; k++) {
+        var c = cs[k];
+        if (usedC.indexOf(c) >= 0 || cdist(c.c, b.c) >= 60) continue;
+        if (needDur && !(b.dur != null && c.dur != null && Math.abs(c.dur - b.dur) <= 5)) continue;
+        usedC.push(c); return c;
+      }
+      return null;
+    }
+    bs.forEach(function (b) { if (!b.card) b.card = pickLeft(b, true); });
+    bs.forEach(function (b) { if (!b.card) b.card = pickLeft(b, false); });
     st.matchSig = sig;
     st.assign = bs.map(function (b) { return b.card ? cs.indexOf(b.card) : -1; });
     st.matches = bs;

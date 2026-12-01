@@ -1,4 +1,4 @@
-// TMM-VERSION 4.9
+// TMM-VERSION 5.0
 (function () {
   if (window.__tmm) { window.__tmm.toggle(); return; }
   if (document.getElementById('tmm-css')) return;
@@ -550,7 +550,7 @@
     // Match the two lists in order (Timely lists entries in time order), scoring color and length.
     var n = bs.length, m = cs.length, NEG = -1e9;
     function score(b, c) {
-      if (cdist(c.c, b.c) >= 60) return NEG;
+      if (cdist(c.c, b.c) >= 40) return NEG;
       return 2 + (b.dur != null && c.dur != null && Math.abs(c.dur - b.dur) <= 5 ? 1 : 0);
     }
     var dp = [], how = [];
@@ -575,7 +575,7 @@
     function pickLeft(b, needDur) {
       for (var k = 0; k < cs.length; k++) {
         var c = cs[k];
-        if (usedC.indexOf(c) >= 0 || cdist(c.c, b.c) >= 60) continue;
+        if (usedC.indexOf(c) >= 0 || cdist(c.c, b.c) >= 40) continue;
         if (needDur && !(b.dur != null && c.dur != null && Math.abs(c.dur - b.dur) <= 5)) continue;
         usedC.push(c); return c;
       }

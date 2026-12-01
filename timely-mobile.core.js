@@ -1,4 +1,4 @@
-// TMM-VERSION 4.7
+// TMM-VERSION 4.8
 (function () {
   if (window.__tmm) { window.__tmm.toggle(); return; }
   if (document.getElementById('tmm-css')) return;
@@ -800,8 +800,9 @@
     }
     return null;
   }
+  var dragGen = 0;
   D.addEventListener('pointerdown', function (e) {
-    drag = null;
+    drag = null; dragGen++;
     if (!st.on || st.mode !== 'day' || !st.tl || !st.tl.contains(e.target) || H.classList.contains('tmm-drawer')) return;
     var y = e.clientY, x = e.clientX, pad = 14;
     var onBlock = (st.matches || []).some(function (b) {
@@ -833,8 +834,9 @@
     if (!d || !st.on) return;
     var pt = e.changedTouches ? e.changedTouches[0] : e;
     if (pt && Math.abs(pt.clientY - d.y) + Math.abs(pt.clientX - d.x) < 8) return;
-    var tries = 0, lastKey = null;
+    var tries = 0, lastKey = null, gen = dragGen;
     (function check() {
+      if (gen !== dragGen) return;
       tries++;
       var now = geo(), moved = null;
       if (d.before.length === now.length) d.before.forEach(function (g) {
@@ -852,8 +854,8 @@
         }
         lastKey = inForm ? key : null;
       }
-      if (tries < 16) { setTimeout(check, 250); return; }
-      if (moved) { toast('Times did not update in time. Check them and tap Save.', 5000); openSheet(null); }
+      if (tries < 24) { setTimeout(check, 250); return; }
+      if (moved) toast('Not auto-saved. Tap \u2630 to save when you are done.', 2500);
     })();
   }
   D.addEventListener('pointerup', endDrag, true);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Timely Mobile
 // @namespace    iad.timely.mobile
-// @version      4.0
+// @version      4.0.1
 // @description  Loader for Timely Mobile. Downloads the latest features from GitHub and updates inside Timely.
 // @match        https://app.timelyapp.com/*
 // @run-at       document-start
@@ -10,11 +10,14 @@
 // @grant        GM_setValue
 // @grant        GM_addElement
 // @connect      raw.githubusercontent.com
+// @connect      api.github.com
 // @updateURL    https://raw.githubusercontent.com/iadpools/timely-mobile/main/timely-mobile.user.js
 // @downloadURL  https://raw.githubusercontent.com/iadpools/timely-mobile/main/timely-mobile.user.js
 // ==/UserScript==
 (function () {
   var CORE_URL = 'https://raw.githubusercontent.com/iadpools/timely-mobile/main/timely-mobile.core.js';
+  var CORE_AT = 'https://raw.githubusercontent.com/iadpools/timely-mobile/{sha}/timely-mobile.core.js';
+  var API_URL = 'https://api.github.com/repos/iadpools/timely-mobile/commits/main';
 
   // Force the desktop layout width so Timely shows the timeline, not its phone list.
   function vp() {
@@ -27,14 +30,27 @@
   vp();
 
   function verOf(t) { var m = (t || '').match(/TMM-VERSION\s+([\d.]+)/); return m ? m[1] : null; }
-  function download(onProgress) {
+  // Ask GitHub for the newest commit first, then download that exact copy, so a cached old file is never served.
+  function gmGet(url, headers, onProgress) {
     return new Promise(function (ok, bad) {
       GM_xmlhttpRequest({
-        method: 'GET', url: CORE_URL + '?t=' + Date.now(), nocache: true,
+        method: 'GET', url: url, headers: headers || {}, nocache: true, timeout: 20000,
         onprogress: function (e) { if (onProgress && e.total) onProgress(e.loaded / e.total); },
-        onload: function (r) { var v = verOf(r.responseText); if (r.status === 200 && v) ok({ code: r.responseText, ver: v }); else bad(new Error('Bad download')); },
-        onerror: bad, ontimeout: bad, timeout: 20000
+        onload: function (r) { if (r.status === 200) ok(r.responseText); else bad(new Error('HTTP ' + r.status)); },
+        onerror: bad, ontimeout: bad
       });
+    });
+  }
+  function latestUrl() {
+    return gmGet(API_URL + '?t=' + Date.now(), { Accept: 'application/vnd.github.sha' })
+      .then(function (sha) { sha = (sha || '').trim(); return /^[0-9a-f]{40}$/.test(sha) ? CORE_AT.replace('{sha}', sha) : CORE_URL + '?t=' + Date.now(); })
+      .catch(function () { return CORE_URL + '?t=' + Date.now(); });
+  }
+  function download(onProgress) {
+    return latestUrl().then(function (url) { return gmGet(url, null, onProgress); }).then(function (t) {
+      var v = verOf(t);
+      if (!v) throw new Error('Bad download');
+      return { code: t, ver: v };
     });
   }
 

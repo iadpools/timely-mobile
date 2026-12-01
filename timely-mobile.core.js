@@ -1,4 +1,4 @@
-// TMM-VERSION 5.3
+// TMM-VERSION 5.4
 (function () {
   if (window.__tmm) { window.__tmm.toggle(); return; }
   if (document.getElementById('tmm-css')) return;
@@ -823,10 +823,14 @@
 
 
   // ---------- tap empty timeline space to leave the selected entry ----------
-  function selectedOpen() {
-    var del = [].slice.call(st.tl.querySelectorAll('[class*="_deleteButton_"]')).some(function (b) { return b.getBoundingClientRect().width > 0; });
-    return del;
+  // The selected entry, only if it is an existing logged entry (not a new one being created).
+  function selectedBlock() {
+    var del = [].slice.call(st.tl.querySelectorAll('[class*="_deleteButton_"]')).filter(function (b) { return b.getBoundingClientRect().width > 0; })[0];
+    if (!del) return null;
+    var m = (st.matches || []).filter(function (b) { return b.el.isConnected && (b.el.contains(del) || del.closest('[class*="_adjustContainer_"]') === b.el || (del.parentElement && b.el.contains(del.parentElement))); })[0];
+    return { del: del, block: m || null, rect: (m ? m.el : del.parentElement).getBoundingClientRect() };
   }
+  function selectedOpen() { return !!selectedBlock(); }
   function isBlank(t) {
     var sc = t; while (sc && sc !== st.tl && !(sc.scrollHeight > sc.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
     var limit = Math.max(st.tl.offsetHeight, sc ? sc.scrollHeight : 0) * 0.5;
@@ -849,10 +853,15 @@
     var t = e.target;
     if (!t || !st.tl.contains(t) || !blankDown) return;
     if (Math.abs(e.clientX - blankDown.x) + Math.abs(e.clientY - blankDown.y) > 8) return;
-    if (!selectedOpen() || !isBlank(t)) return;
-    // Let Timely close it normally; step in only if unsaved changes keep it open.
+    var sel = selectedBlock();
+    if (!sel || !sel.block || !sel.block.card || !isBlank(t)) return;
+    var r = sel.rect, pad = 24;
+    if (e.clientX >= r.left - pad && e.clientX <= r.right + pad && e.clientY >= r.top - pad && e.clientY <= r.bottom + pad) return;
+    var selEl = sel.block.el;
+    // Let Timely close it normally; step in only if unsaved changes keep the same logged entry open.
     setTimeout(function () {
-      if (!selectedOpen() || st.savePending) return;
+      var now = selectedBlock();
+      if (!now || !now.block || now.block.el !== selEl || !now.block.card || st.savePending) return;
       var save = visibleButton(/^save$/i);
       if (save) { save.click(); toast('Saved', 1500); setTimeout(refreshLabels, 400); return; }
       var cancel = visibleButton(/^cancel$/i);

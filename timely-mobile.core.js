@@ -1,4 +1,4 @@
-// TMM-VERSION 5.1
+// TMM-VERSION 5.2
 (function () {
   if (window.__tmm) { window.__tmm.toggle(); return; }
   if (document.getElementById('tmm-css')) return;
@@ -821,6 +821,45 @@
     if (!ok) el.blur();
   }, true);
 
+
+  // ---------- tap empty timeline space to leave the selected entry ----------
+  function selectedOpen() {
+    var del = [].slice.call(st.tl.querySelectorAll('[class*="_deleteButton_"]')).some(function (b) { return b.getBoundingClientRect().width > 0; });
+    return del;
+  }
+  function isBlank(t) {
+    var sc = t; while (sc && sc !== st.tl && !(sc.scrollHeight > sc.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    var limit = Math.max(st.tl.offsetHeight, sc ? sc.scrollHeight : 0) * 0.5;
+    for (var x = t; x && x !== st.tl; x = x.parentElement) {
+      if (x.matches && x.matches('button,[role=button],a,input,textarea,select,[class*="_deleteButton_"],[class*="_adjustContainer_"]')) return false;
+      var bg = getComputedStyle(x).backgroundColor;
+      if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg) && x.offsetHeight < limit) return false;
+    }
+    return true;
+  }
+  function visibleButton(re) {
+    return [].slice.call(D.querySelectorAll('button,[role=button]')).filter(function (b) {
+      return re.test((b.textContent || '').trim()) && !b.disabled && b.getBoundingClientRect().width > 0 && !b.closest('#tmm-bar');
+    })[0] || null;
+  }
+  var blankDown = null;
+  D.addEventListener('pointerdown', function (e) { blankDown = { x: e.clientX, y: e.clientY }; }, true);
+  D.addEventListener('click', function (e) {
+    if (!st.on || st.mode !== 'day' || !st.tl || H.classList.contains('tmm-drawer')) return;
+    var t = e.target;
+    if (!t || !st.tl.contains(t) || !blankDown) return;
+    if (Math.abs(e.clientX - blankDown.x) + Math.abs(e.clientY - blankDown.y) > 8) return;
+    if (!selectedOpen() || !isBlank(t)) return;
+    // Let Timely close it normally; step in only if unsaved changes keep it open.
+    setTimeout(function () {
+      if (!selectedOpen() || st.savePending) return;
+      var save = visibleButton(/^save$/i);
+      if (save) { save.click(); toast('Saved', 1500); setTimeout(refreshLabels, 400); return; }
+      var cancel = visibleButton(/^cancel$/i);
+      if (cancel) cancel.click();
+    }, 900);
+  }, true);
+
   // ---------- auto-save after resizing or moving an existing entry ----------
   var drag = null;
   function geo() {
@@ -873,8 +912,9 @@
     var pt = e.changedTouches ? e.changedTouches[0] : e;
     if (pt && Math.abs(pt.clientY - d.y) + Math.abs(pt.clientX - d.x) < 8) return;
     var tries = 0, lastKey = null, gen = dragGen;
+    st.savePending = true;
     (function check() {
-      if (gen !== dragGen) return;
+      if (gen !== dragGen) { st.savePending = false; return; }
       tries++;
       var now = geo(), moved = null;
       if (d.before.length === now.length) d.before.forEach(function (g) {
@@ -888,11 +928,12 @@
         var inForm = times.length > 0 && times.every(function (t) { return timeForms(t).some(function (v) { return ft.indexOf(v) >= 0; }); });
         var key = times.join('-') + '|' + moved.t + ':' + moved.h;
         if (inForm && key === lastKey) {
-          save.click(); toast('Saved ' + times.join(' to '), 2000); setTimeout(refreshLabels, 400); return;
+          st.savePending = false; save.click(); toast('Saved ' + times.join(' to '), 2000); setTimeout(refreshLabels, 400); return;
         }
         lastKey = inForm ? key : null;
       }
       if (tries < 24) { setTimeout(check, 250); return; }
+      st.savePending = false;
       if (moved) toast('Not auto-saved. Tap \u2630 to save when you are done.', 2500);
     })();
   }

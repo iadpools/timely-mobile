@@ -1,4 +1,4 @@
-// TMM-VERSION 4.0
+// TMM-VERSION 4.1
 (function () {
   if (window.__tmm) { window.__tmm.toggle(); return; }
   if (document.getElementById('tmm-css')) return;

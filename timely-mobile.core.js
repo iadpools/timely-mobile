@@ -1,4 +1,4 @@
-// TMM-VERSION 4.3
+// TMM-VERSION 4.4
 (function () {
   if (window.__tmm) { window.__tmm.toggle(); return; }
   if (document.getElementById('tmm-css')) return;
@@ -761,22 +761,50 @@
     });
     if (onBlock) drag = { x: x, y: y, before: geo() };
   }, true);
+  function formOf(btn) {
+    var best = btn.parentElement;
+    for (var x = btn.parentElement, i = 0; x && i < 10 && x !== D.body; x = x.parentElement, i++) {
+      if (x.querySelector('input') || /\d{1,2}:\d{2}/.test(x.textContent || '')) best = x;
+      if (st.ts && x === st.ts) break;
+    }
+    return best;
+  }
+  function formText(f) {
+    var t = f.textContent || '';
+    f.querySelectorAll('input').forEach(function (i) { t += ' ' + (i.value || ''); });
+    return t;
+  }
+  function timeForms(t) {
+    var m = t.match(/^(\d{1,2}):(\d{2})$/); if (!m) return [t];
+    var h = +m[1], h12 = (h % 12) || 12;
+    return [t, h + ':' + m[2], h12 + ':' + m[2], ('0' + h12).slice(-2) + ':' + m[2]];
+  }
   function endDrag(e) {
     var d = drag; drag = null;
     if (!d || !st.on) return;
     var pt = e.changedTouches ? e.changedTouches[0] : e;
     if (pt && Math.abs(pt.clientY - d.y) + Math.abs(pt.clientX - d.x) < 8) return;
-    var tries = 0;
+    var tries = 0, lastKey = null;
     (function check() {
       tries++;
-      var now = geo();
-      var changed = d.before.length === now.length && d.before.some(function (g) {
+      var now = geo(), moved = null;
+      if (d.before.length === now.length) d.before.forEach(function (g) {
         var n = now.filter(function (m) { return m.el === g.el; })[0];
-        return n && (Math.abs(n.t - g.t) > 1 || Math.abs(n.h - g.h) > 1);
+        if (n && (Math.abs(n.t - g.t) > 1 || Math.abs(n.h - g.h) > 1)) moved = n;
       });
-      var save = changed && findSave();
-      if (save) { save.click(); toast('Saved', 1800); setTimeout(refreshLabels, 400); return; }
-      if (tries < 8) setTimeout(check, 250);
+      var save = moved && findSave();
+      if (save) {
+        var times = texts(moved.el, /^\d{1,2}:\d{2}$/).map(function (t) { return t.textContent.trim(); });
+        var ft = formText(formOf(save));
+        var inForm = times.length > 0 && times.every(function (t) { return timeForms(t).some(function (v) { return ft.indexOf(v) >= 0; }); });
+        var key = times.join('-') + '|' + moved.t + ':' + moved.h;
+        if (inForm && key === lastKey) {
+          save.click(); toast('Saved ' + times.join(' to '), 2000); setTimeout(refreshLabels, 400); return;
+        }
+        lastKey = inForm ? key : null;
+      }
+      if (tries < 16) { setTimeout(check, 250); return; }
+      if (moved) { toast('Times did not update in time. Check them and tap Save.', 5000); openSheet(null); }
     })();
   }
   D.addEventListener('pointerup', endDrag, true);

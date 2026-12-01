@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Timely Mobile
 // @namespace    iad.timely.mobile
-// @version      3.2
+// @version      3.3
 // @description  Phone-sized Day view for Timely: full-screen timeline, big day controls, slide-out timesheet.
 // @match        https://app.timelyapp.com/*
 // @run-at       document-start
@@ -21,7 +21,7 @@
   vp();
 
   // Check GitHub for a newer version and offer a one-tap update.
-  var TMM_VERSION = '3.2';
+  var TMM_VERSION = '3.3';
   var TMM_URL = 'https://raw.githubusercontent.com/iadpools/timely-mobile/main/timely-mobile.user.js';
   function newer(a, b) {
     a = a.split('.').map(Number); b = b.split('.').map(Number);

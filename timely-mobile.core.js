@@ -1,4 +1,4 @@
-// TMM-VERSION 5.2
+// TMM-VERSION 5.3
 (function () {
   if (window.__tmm) { window.__tmm.toggle(); return; }
   if (document.getElementById('tmm-css')) return;
@@ -135,8 +135,8 @@
     '.tmm-lbl.tmm-unk{color:#fff;background:rgba(170,0,0,.75);border-radius:.6vmin;height:auto!important;padding:0 .6vmin}',
     '@keyframes tmmflash{0%,100%{outline-color:#fff}50%{outline-color:transparent}}',
     'html.tmm-on [data-tmm-hit]{outline:6px solid #fff!important;outline-offset:3px;animation:tmmflash .6s 4}',
-    'html.tmm-on [data-tmm=tl] [class*="_deleteButton_"]{transform:scale(2.5)!important;z-index:30!important;overflow:visible!important}',
-    'html.tmm-on [data-tmm=tl] [class*="_deleteButton_"]::after{content:"";position:absolute;inset:-6px;border-radius:50%}',
+    'html.tmm-on [data-tmm=tl] [class*="_deleteButton_"]{transform:scale(1.75)!important;z-index:30!important;overflow:visible!important}',
+    'html.tmm-on [data-tmm=tl] [class*="_deleteButton_"]::after{content:"";position:absolute;inset:-8px;border-radius:50%}',
     'html.tmm-on [data-tmm-grab]{visibility:hidden!important;pointer-events:none!important}',
     'html.tmm-on [data-tmm-pop]{visibility:visible!important;z-index:2147483100!important}',
     'html.tmm-on [data-tmm-pop]>*{zoom:var(--tmm-pz,1)}',

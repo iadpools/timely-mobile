@@ -1,4 +1,4 @@
-// TMM-VERSION 4.1
+// TMM-VERSION 4.2
 (function () {
   if (window.__tmm) { window.__tmm.toggle(); return; }
   if (document.getElementById('tmm-css')) return;
@@ -474,19 +474,23 @@
         var v = n.nodeValue.trim();
         if (v && !/^[$+]|%$|^[\d.,\s]+$|^\d{1,2}:\d{2}/.test(v) && parseDur(v) == null) { name = v; break; }
       }
-      out.push({ el: c.el, c: c.c, dur: parseDur(t.textContent.trim()), name: name });
+      out.push({ el: c.el, c: memoColor(c.el, c.c), dur: parseDur(t.textContent.trim()), name: name });
     });
     return out;
   }
 
+  var colorMemo = new WeakMap();
+  function memoColor(el, c) { var m = colorMemo.get(el); if (m) return m; if (c) colorMemo.set(el, c); return c; }
   function blocks() {
     var out = [], seen = [], tw = st.tl.getBoundingClientRect().width;
     function add(el, c) {
       if (seen.indexOf(el) >= 0) return;
+      c = memoColor(el, c); if (!c) return;
       var r = el.getBoundingClientRect();
       if (r.width > tw * 0.4 || r.height < 2) return;
       seen.push(el); out.push({ el: el, c: c, r: r });
     }
+    (st.matches || []).forEach(function (b) { if (b.el.isConnected && st.tl.contains(b.el)) add(b.el, null); });
     texts(st.tl, /^\d{1,2}:\d{2}$/).forEach(function (t) {
       var c = coloredUp(t, st.tl, 6); if (c) add(c.el, c.c);
     });
@@ -512,6 +516,13 @@
 
   function matchUp() {
     var bs = blocks(), cs = cards(), used = [];
+    var sig = bs.map(function (b) { return b.el.offsetTop + ':' + b.el.offsetHeight; }).join(',') + '|' +
+              cs.map(function (c) { return c.name + ':' + c.dur; }).join(',');
+    if (sig === st.matchSig && st.assign && st.assign.length === bs.length) {
+      bs.forEach(function (b, i) { b.card = st.assign[i] >= 0 ? cs[st.assign[i]] : null; });
+      st.matches = bs;
+      return;
+    }
     function pick(test) {
       for (var i = 0; i < cs.length; i++) if (used.indexOf(i) < 0 && test(cs[i])) { used.push(i); return cs[i]; }
       return null;
@@ -521,6 +532,8 @@
       var same = function (c) { return b.dur != null && c.dur != null && Math.abs(c.dur - b.dur) <= 5; };
       b.card = pick(function (c) { return near(c) && same(c); }) || pick(near) || null;
     });
+    st.matchSig = sig;
+    st.assign = bs.map(function (b) { return b.card ? cs.indexOf(b.card) : -1; });
     st.matches = bs;
   }
 

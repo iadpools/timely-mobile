@@ -1,4 +1,4 @@
-// TMM-VERSION 4.4
+// TMM-VERSION 4.5
 (function () {
   if (window.__tmm) { window.__tmm.toggle(); return; }
   if (document.getElementById('tmm-css')) return;
@@ -523,15 +523,29 @@
       st.matches = bs;
       return;
     }
-    function pick(test) {
-      for (var i = 0; i < cs.length; i++) if (used.indexOf(i) < 0 && test(cs[i])) { used.push(i); return cs[i]; }
-      return null;
+    // Match the two lists in order (Timely lists entries in time order), scoring color and length.
+    var n = bs.length, m = cs.length, NEG = -1e9;
+    function score(b, c) {
+      if (cdist(c.c, b.c) >= 60) return NEG;
+      return 2 + (b.dur != null && c.dur != null && Math.abs(c.dur - b.dur) <= 5 ? 1 : 0);
     }
-    bs.forEach(function (b) {
-      var near = function (c) { return cdist(c.c, b.c) < 60; };
-      var same = function (c) { return b.dur != null && c.dur != null && Math.abs(c.dur - b.dur) <= 5; };
-      b.card = pick(function (c) { return near(c) && same(c); }) || pick(near) || null;
-    });
+    var dp = [], how = [];
+    for (var i = 0; i <= n; i++) { dp.push([]); how.push([]); for (var j = 0; j <= m; j++) { dp[i].push(0); how[i].push(0); } }
+    for (i = 0; i <= n; i++) for (j = 0; j <= m; j++) {
+      if (!i && !j) continue;
+      var best = NEG, mv = 0;
+      if (j > 0 && dp[i][j - 1] > best) { best = dp[i][j - 1]; mv = 1; }            // entry with no block
+      if (i > 0 && dp[i - 1][j] - 0.5 > best) { best = dp[i - 1][j] - 0.5; mv = 2; } // block with no entry
+      if (i > 0 && j > 0) { var sc = score(bs[i - 1], cs[j - 1]); if (sc > NEG && dp[i - 1][j - 1] + sc > best) { best = dp[i - 1][j - 1] + sc; mv = 3; } }
+      dp[i][j] = best; how[i][j] = mv;
+    }
+    bs.forEach(function (b) { b.card = null; });
+    for (i = n, j = m; i > 0 || j > 0;) {
+      var h = how[i][j];
+      if (h === 3) { bs[i - 1].card = cs[j - 1]; i--; j--; }
+      else if (h === 2) i--;
+      else j--;
+    }
     st.matchSig = sig;
     st.assign = bs.map(function (b) { return b.card ? cs.indexOf(b.card) : -1; });
     st.matches = bs;

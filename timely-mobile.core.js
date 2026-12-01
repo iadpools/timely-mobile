@@ -1,4 +1,4 @@
-// TMM-VERSION 4.8
+// TMM-VERSION 4.9
 (function () {
   if (window.__tmm) { window.__tmm.toggle(); return; }
   if (document.getElementById('tmm-css')) return;
@@ -135,6 +135,7 @@
     '.tmm-lbl.tmm-unk{color:#fff;background:rgba(170,0,0,.75);border-radius:.6vmin;height:auto!important;padding:0 .6vmin}',
     '@keyframes tmmflash{0%,100%{outline-color:#fff}50%{outline-color:transparent}}',
     'html.tmm-on [data-tmm-hit]{outline:6px solid #fff!important;outline-offset:3px;animation:tmmflash .6s 4}',
+    'html.tmm-on [data-tmm-grab]{visibility:hidden!important;pointer-events:none!important}',
     'html.tmm-on [data-tmm-pop]{visibility:visible!important;z-index:2147483100!important}',
     'html.tmm-on [data-tmm-pop]>*{zoom:var(--tmm-pz,1)}',
     '#tmm-fab{position:fixed;right:4vmin;bottom:5vmin;z-index:2147483600;width:15vmin;height:15vmin;border-radius:50%;border:0;background:#2e7d5b;color:#fff;font:700 3.4vmin system-ui,sans-serif;box-shadow:0 1vmin 4vmin rgba(0,0,0,.5)}',
@@ -275,6 +276,7 @@
     if (c && (!st.tl || !st.tl.isConnected || !st.tl.contains(c.el) || c.mode !== st.mode || (a.sheet && st.ts && !st.ts.contains(a.sheet)))) mark();
     label();
     refreshLabels();
+    hideGrabBars();
   }
 
   function on() {
@@ -782,6 +784,40 @@
     }
   }, true);
 
+
+
+  // ---------- sidebar: hide the grab bars between entries ----------
+  function hideGrabBars() {
+    if (!st.ts) return;
+    var tw = st.ts.offsetWidth || 1;
+    st.ts.querySelectorAll('div,span').forEach(function (e) {
+      if (e.hasAttribute('data-tmm-grab') || e.children.length || (e.textContent || '').trim()) return;
+      var w = e.offsetWidth, h = e.offsetHeight;
+      if (h < 2 || h > 12 || w < tw * 0.12 || w > tw * 0.6) return;
+      var cs = getComputedStyle(e), p = rgb(cs.backgroundColor);
+      if (!p || sat(p) || parseFloat(cs.borderRadius) < 1) return;
+      e.setAttribute('data-tmm-grab', '');
+    });
+  }
+
+  // ---------- keyboard: only when you tap a field yourself ----------
+  var lastTap = { t: 0, el: null };
+  D.addEventListener('pointerdown', function (e) { lastTap = { t: Date.now(), el: e.target }; }, true);
+  // The tap counts only if it landed on the field itself or in the small control that holds it.
+  function related(tap, field) {
+    if (!tap || !field) return false;
+    if (field.contains(tap) || tap.contains(field)) return true;
+    for (var x = field.parentElement, i = 0; x && i < 6 && x.offsetHeight < 160; x = x.parentElement, i++) if (x.contains(tap)) return true;
+    return false;
+  }
+  D.addEventListener('focusin', function (e) {
+    var el = e.target;
+    if (!st.on || !el || !el.matches || !el.matches('input:not([type=checkbox]):not([type=radio]):not([type=date]),textarea,[contenteditable=""],[contenteditable=true]')) return;
+    if (el.id === 'tmm-pick') return;
+    var recent = Date.now() - lastTap.t < 1200;
+    var ok = recent && (related(lastTap.el, el) || el.closest('[data-tmm-pop]') || (lastTap.el && lastTap.el.closest && lastTap.el.closest('[data-tmm-pop]')));
+    if (!ok) el.blur();
+  }, true);
 
   // ---------- auto-save after resizing or moving an existing entry ----------
   var drag = null;

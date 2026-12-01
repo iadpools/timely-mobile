@@ -1,4 +1,4 @@
-// TMM-VERSION 4.2
+// TMM-VERSION 4.3
 (function () {
   if (window.__tmm) { window.__tmm.toggle(); return; }
   if (document.getElementById('tmm-css')) return;
@@ -732,6 +732,55 @@
       return;
     }
   }, true);
+
+
+  // ---------- auto-save after resizing or moving an existing entry ----------
+  var drag = null;
+  function geo() {
+    return (st.matches || []).filter(function (b) { return b.el.isConnected; })
+      .map(function (b) { return { el: b.el, t: b.el.offsetTop, h: b.el.offsetHeight }; });
+  }
+  function findSave() {
+    var roots = [st.ts, D.body].filter(Boolean);
+    for (var i = 0; i < roots.length; i++) {
+      var bs = roots[i].querySelectorAll('button,[role=button]');
+      for (var j = 0; j < bs.length; j++) {
+        var b = bs[j];
+        if (/^save$/i.test((b.textContent || '').trim()) && !b.disabled && b.getBoundingClientRect().width > 0 && !b.closest('#tmm-bar')) return b;
+      }
+    }
+    return null;
+  }
+  D.addEventListener('pointerdown', function (e) {
+    drag = null;
+    if (!st.on || st.mode !== 'day' || !st.tl || !st.tl.contains(e.target) || H.classList.contains('tmm-drawer')) return;
+    var y = e.clientY, x = e.clientX, pad = 14;
+    var onBlock = (st.matches || []).some(function (b) {
+      var r = b.el.getBoundingClientRect();
+      return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+    });
+    if (onBlock) drag = { x: x, y: y, before: geo() };
+  }, true);
+  function endDrag(e) {
+    var d = drag; drag = null;
+    if (!d || !st.on) return;
+    var pt = e.changedTouches ? e.changedTouches[0] : e;
+    if (pt && Math.abs(pt.clientY - d.y) + Math.abs(pt.clientX - d.x) < 8) return;
+    var tries = 0;
+    (function check() {
+      tries++;
+      var now = geo();
+      var changed = d.before.length === now.length && d.before.some(function (g) {
+        var n = now.filter(function (m) { return m.el === g.el; })[0];
+        return n && (Math.abs(n.t - g.t) > 1 || Math.abs(n.h - g.h) > 1);
+      });
+      var save = changed && findSave();
+      if (save) { save.click(); toast('Saved', 1800); setTimeout(refreshLabels, 400); return; }
+      if (tries < 8) setTimeout(check, 250);
+    })();
+  }
+  D.addEventListener('pointerup', endDrag, true);
+  D.addEventListener('touchend', function (e) { if (drag) endDrag(e); }, true);
 
   window.addEventListener('resize', function () { if (st.on) { size(); schedule(); } });
   window.addEventListener('orientationchange', function () { if (st.on) setTimeout(function () { lockZoom(true); }, 300); });

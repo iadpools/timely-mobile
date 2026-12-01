@@ -1,4 +1,4 @@
-// TMM-VERSION 4.5
+// TMM-VERSION 4.6
 (function () {
   if (window.__tmm) { window.__tmm.toggle(); return; }
   if (document.getElementById('tmm-css')) return;
@@ -231,13 +231,35 @@
     H.style.setProperty('--tmm-th', ((vh - barH) / s2) + 'px');
   }
 
+
+  // Day total from Timely's own header ("5h 15m - $210"), not a single entry's length.
+  function loggedTotal() {
+    var re = /^(\d+h\s*\d+m)\s*[-–]\s*\$[\d,.]+$/, hit = null;
+    texts(D.body, /^\d+h\s*\d+m/).some(function (t) {
+      if (t.closest('#tmm-bar')) return false;
+      for (var x = t, i = 0; x && i < 3; x = x.parentElement, i++) {
+        var m = (x.textContent || '').replace(/\s+/g, ' ').trim().match(re);
+        if (m) { if (!hit || (st.ts && st.ts.contains(x))) hit = m[1]; return st.ts && st.ts.contains(x); }
+      }
+      return false;
+    });
+    if (hit) return hit;
+    var sum = 0, any = false;
+    cards().forEach(function (c) {
+      if (c.dur == null || /gradient/.test(getComputedStyle(c.el).backgroundImage || '')) return;
+      sum += c.dur; any = true;
+    });
+    return any ? Math.floor(sum / 60) + 'h ' + ('0' + sum % 60).slice(-2) + 'm' : '';
+  }
+
   function label() {
     var a = anchors();
     var d = dateText().replace(/,\s*\d{4}$/, '');
     D.getElementById('tmm-dl').textContent = d || 'Pick a date';
     var tl2 = st.tl && st.mode === 'day' ? texts(st.tl, /^\d+h\s*\d+min$/)[0] : null;
     var tr = tl2 ? tl2.textContent.trim() : '';
-    D.getElementById('tmm-tot').textContent = (a.total ? a.total.textContent.trim() + ' logged' : '') + (tr ? '  \u00b7  ' + tr.replace('min', 'm') + ' tracked' : '');
+    var lg = st.mode === 'day' ? loggedTotal() : (a.total ? a.total.textContent.trim() : '');
+    D.getElementById('tmm-tot').textContent = (lg ? lg + ' logged' : '') + (tr ? '  \u00b7  ' + tr.replace('min', 'm') + ' recorded' : '');
     D.getElementById('tmm-vday').className = st.mode === 'day' ? 'act' : '';
     D.getElementById('tmm-vmonth').className = st.mode === 'month' ? 'act' : '';
     var shown = parseShown();

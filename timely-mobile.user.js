@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         Timely Mobile
 // @namespace    iad.timely.mobile
-// @version      3.3
+// @version      3.4
 // @description  Phone-sized Day view for Timely: full-screen timeline, big day controls, slide-out timesheet.
 // @match        https://app.timelyapp.com/*
 // @run-at       document-start
-// @grant        none
+// @grant        GM_xmlhttpRequest
+// @connect      raw.githubusercontent.com
 // @updateURL    https://raw.githubusercontent.com/iadpools/timely-mobile/main/timely-mobile.user.js
 // @downloadURL  https://raw.githubusercontent.com/iadpools/timely-mobile/main/timely-mobile.user.js
 // ==/UserScript==
@@ -21,7 +22,7 @@
   vp();
 
   // Check GitHub for a newer version and offer a one-tap update.
-  var TMM_VERSION = '3.3';
+  var TMM_VERSION = '3.4';
   var TMM_URL = 'https://raw.githubusercontent.com/iadpools/timely-mobile/main/timely-mobile.user.js';
   function newer(a, b) {
     a = a.split('.').map(Number); b = b.split('.').map(Number);
@@ -31,7 +32,10 @@
     return false;
   }
   function checkUpdate() {
-    fetch(TMM_URL + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+    var get = typeof GM_xmlhttpRequest === 'function'
+      ? new Promise(function (ok, bad) { GM_xmlhttpRequest({ method: 'GET', url: TMM_URL + '?t=' + Date.now(), nocache: true, onload: function (r) { ok(r.responseText); }, onerror: bad }); })
+      : fetch(TMM_URL + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); });
+    get.then(function (t) {
       var m = t.match(/@version\s+([\d.]+)/);
       if (!m || !newer(m[1], TMM_VERSION) || document.getElementById('tmm-update')) return;
       var b = document.createElement('button');
@@ -201,6 +205,7 @@
       '<button id="tmm-minus">A&minus;</button>' +
       '<button id="tmm-plus">A+</button>' +
       '<button id="tmm-x">&#10005;</button>' +
+      '<button id="tmm-upd" title="Check for update">&#8635;</button>' +
     '</div>' +
     '<div class="row">' +
       '<button id="tmm-sheet" title="Timesheet">&#9776;</button>' +
@@ -427,6 +432,7 @@
       case 'tmm-minus': setW(60); break;
       case 'tmm-sheet': if (H.classList.contains('tmm-drawer')) { H.classList.remove('tmm-drawer'); popScale(); drawLabels(); } else openSheet(null); break;
       case 'tmm-x': off(); break;
+      case 'tmm-upd': if (!window.open('https://raw.githubusercontent.com/iadpools/timely-mobile/main/timely-mobile.user.js', '_blank')) location.href = 'https://raw.githubusercontent.com/iadpools/timely-mobile/main/timely-mobile.user.js'; break;
     }
   }, true);
 

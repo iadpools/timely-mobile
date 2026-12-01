@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Timely Mobile
 // @namespace    iad.timely.mobile
-// @version      3.1
+// @version      3.2
 // @description  Phone-sized Day view for Timely: full-screen timeline, big day controls, slide-out timesheet.
 // @match        https://app.timelyapp.com/*
 // @run-at       document-start
@@ -19,6 +19,33 @@
   var mo = new MutationObserver(vp); mo.observe(document, { childList: true, subtree: true });
   setTimeout(function () { mo.disconnect(); }, 20000);
   vp();
+
+  // Check GitHub for a newer version and offer a one-tap update.
+  var TMM_VERSION = '3.2';
+  var TMM_URL = 'https://raw.githubusercontent.com/iadpools/timely-mobile/main/timely-mobile.user.js';
+  function newer(a, b) {
+    a = a.split('.').map(Number); b = b.split('.').map(Number);
+    for (var i = 0; i < Math.max(a.length, b.length); i++) {
+      if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+    }
+    return false;
+  }
+  function checkUpdate() {
+    fetch(TMM_URL + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+      var m = t.match(/@version\s+([\d.]+)/);
+      if (!m || !newer(m[1], TMM_VERSION) || document.getElementById('tmm-update')) return;
+      var b = document.createElement('button');
+      b.id = 'tmm-update';
+      b.textContent = 'Timely Mobile ' + m[1] + ' is ready. Tap to update.';
+      b.style.cssText = 'position:fixed;left:4vmin;right:4vmin;top:4vmin;z-index:2147483647;padding:3.5vmin;border:0;border-radius:2.5vmin;background:#ff2e7e;color:#fff;font:700 4vmin system-ui,sans-serif;box-shadow:0 1vmin 4vmin rgba(0,0,0,.5)';
+      b.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        window.open(TMM_URL, '_blank') || (location.href = TMM_URL);
+        b.remove();
+      }, true);
+      document.body.appendChild(b);
+    }).catch(function () {});
+  }
   function start() {
 (function () {
   if (window.__tmm) { window.__tmm.toggle(); return; }
@@ -746,5 +773,6 @@
 })();
 
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  function boot() { start(); setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 30 * 60 * 1000); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
